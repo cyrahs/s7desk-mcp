@@ -36,7 +36,7 @@ The portal's server URL is `http://<private hostname>:8001/mcp`.
 | --- | --- |
 | `install.ps1` | Files, Python and packages in `%USERPROFILE%\s7desk-mcp`, a bearer token, the address on the loopback interface, a firewall block for 8000/8001, the logon task `s7desk-mcp`, two desktop shortcuts. |
 | `tunnel.ps1` | cloudflared as a Windows service, token in a file that only SYSTEM and Administrators can read. |
-| `on.ps1`, `off.ps1` | The desktop shortcuts. Off lasts until the next logon. |
+| `on.ps1`, `off.ps1` | The desktop shortcuts. They ask for administrator rights if needed. Off lasts until the next logon. |
 | `serve.py` | Supervisor that the task starts: runs both servers, restarts them. |
 | `check.py` | Calls the endpoint the way the portal does. |
 | `uninstall.ps1` | Removes all of the above. |
@@ -45,13 +45,18 @@ To update, change `requirements.txt` (command in its header) and run install.ps1
 
 ## Rights and limits
 
-- The server runs with ordinary rights in the desktop session (a service could
-  not see the desktop). It cannot operate administrator windows, and nothing
-  works before logon.
-- It can do whatever the logged-on user can, including in signed-in apps.
-  Ordinary rights guard against accidents; they are not a security boundary.
-- Any local program can call 127.0.0.1:8000, which has no token. It could
-  already act as the same user.
+- The server runs with administrator rights in the desktop session (a service
+  could not see the desktop), so that it can operate administrator windows.
+  Nothing works before logon.
+- It can do whatever an administrator can, including in signed-in apps, and the
+  programs it starts have administrator rights too. A mistake can change the
+  system itself.
+- Any local program can call 127.0.0.1:8000, which has no token, and any program
+  of the same user can change the files in `%USERPROFILE%\s7desk-mcp`. Either way
+  it gets administrator rights without a UAC prompt. Do not install this where
+  UAC has to hold.
+- For ordinary rights, change `-RunLevel Highest` to `Limited` in `install.ps1`,
+  remove the elevation block from `on.ps1`, and run `install.ps1` again.
 - Every call is logged with its arguments, typed text included, in
   `%USERPROFILE%\s7desk-mcp\logs\wrap.log`.
 - Turn it off before playing games: it hooks mouse and keyboard, and nobody has

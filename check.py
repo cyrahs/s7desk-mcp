@@ -69,6 +69,7 @@ async def check() -> None:
         print(f"tools {len(tools)}; read-only: {', '.join(read)}")
         print("other:", ", ".join(sorted(set(hints) - set(read))))
         print("skills:", [str(r.uri) for r in await c.list_resources() if str(r.uri).startswith("skill://")])
+    print("rights (want S-1-16-12288, administrator):")
     await call("PowerShell", ["command=whoami; (whoami /groups | Select-String 'S-1-16-').ToString().Trim()"])
     await call("Screenshot", [])
 

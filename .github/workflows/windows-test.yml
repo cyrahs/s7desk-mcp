@@ -28,7 +28,7 @@ jobs:
         run: |
           $out = & "$env:ROOT\venv\Scripts\python.exe" "$env:ROOT\check.py" | Out-String
           $out
-          foreach ($want in '401): 401', '421): 421', 'tools 21', 'skill://desktop/SKILL.md', 'S-1-16-', 'image image/webp') {
+          foreach ($want in '401): 401', '421): 421', 'tools 21', 'skill://desktop/SKILL.md', 'S-1-16-12288', 'image image/webp') {
             if (-not $out.Contains($want)) { throw "missing: $want" }
           }
       - name: Type in Notepad
@@ -45,7 +45,7 @@ jobs:
           Get-Content "$env:ROOT\venv\pyvenv.cfg"
           if (-not (Select-String -Quiet -SimpleMatch "$env:ROOT\python" "$env:ROOT\venv\pyvenv.cfg")) { throw 'Python is outside the install folder' }
           $task = Get-ScheduledTask s7desk-mcp
-          if ($task.Principal.RunLevel -ne 'Limited' -or $task.Settings.ExecutionTimeLimit -ne 'PT0S') { throw 'task settings' }
+          if ($task.Principal.RunLevel -ne 'Highest' -or $task.Settings.ExecutionTimeLimit -ne 'PT0S') { throw 'task settings' }
           Get-NetIPAddress -IPAddress 10.99.99.1 -PolicyStore PersistentStore | Out-Null
       - name: Off, on, uninstall
         run: |
