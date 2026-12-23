@@ -113,12 +113,12 @@ jobs:
       - name: Changed packages, then -Rollback
         run: |
           $py = "$env:ROOT\venv\Scripts\python.exe"
-          git worktree add C:\packages HEAD
-          Add-Content C:\packages\requirements.txt '# changed'
-          & $py "$env:ROOT\check.py" run_command "command=& C:\packages\update.ps1"
+          git worktree add C:\newer HEAD
+          Add-Content C:\newer\requirements.txt '# changed'
+          & $py "$env:ROOT\check.py" run_command "command=& C:\newer\update.ps1"
           .\tests\wait_update.ps1 'updated'
           if (-not (Test-Path "$env:ROOT\previous\venv")) { throw 'packages were not rebuilt' }
-          & $py "$env:ROOT\check.py" run_command "command=& C:\packages\update.ps1 -Rollback"
+          & $py "$env:ROOT\check.py" run_command "command=& C:\newer\update.ps1 -Rollback"
           .\tests\wait_update.ps1 'rolled back on request'
           if (Select-String -Quiet '# changed' "$env:ROOT\requirements.txt") { throw 'old files not back' }
           & $py "$env:ROOT\check.py" --health --desktop
