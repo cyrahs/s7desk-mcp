@@ -26,7 +26,6 @@ signed-in browser and accounts, their files. They may be sitting there.
   `release: true`.
 - An input method (Pinyin, for example) can swallow typed letters. For
   non-English or long text use `Clipboard` then `ctrl+v`, and read it back.
-
 - `App` wants the name as the Start menu shows it, in the language of that
   Windows: on Chinese Windows Notepad is `记事本`. If a name is not found, list
   them with `Get-StartApps` in `run_command`.
@@ -65,7 +64,7 @@ system itself.
 
 - Windows that run as administrator accept clicks and keys from here. That is
   not permission to change system settings: the list below still applies.
-- At the lock screen nothing can be clicked. When the owner is logged out or the
+- At the lock screen nothing can be clicked; `run_command` still works. When the owner is logged out or the
   PC sleeps, the server is offline.
 
 ## Stop and ask the owner

@@ -66,7 +66,7 @@ The portal's server URL is `http://<private hostname>:8001/mcp`.
 ```powershell
 git -C <checkout> fetch; git -C <checkout> checkout <commit>
 <checkout>\update.ps1              # administrator; also works through this server's own run_command
-Get-Content (Get-ChildItem "$env:USERPROFILE\s7desk-mcp\logs\update-*.log")[-1] -Encoding UTF8
+Get-ChildItem "$env:USERPROFILE\s7desk-mcp\logs\update-*.log" | Select-Object -Last 1 | Get-Content -Encoding UTF8
 ```
 
 It returns at once and works in a scheduled task of its own, because the server
@@ -90,7 +90,7 @@ in its header).
   UAC has to hold.
 - For ordinary rights, change `-RunLevel Highest` to `Limited` in `install.ps1`,
   remove the elevation block from `on.ps1`, and run `install.ps1` again.
-- Every call is logged with its arguments, typed text included, in
-  `%USERPROFILE%\s7desk-mcp\logs\wrap.log`.
+- Every call is logged with its arguments, typed text and `run_command`'s `env`
+  and `stdin` included, in `%USERPROFILE%\s7desk-mcp\logs\wrap.log`.
 - Turn it off before playing games: it hooks mouse and keyboard, and nobody has
   shown that anti-cheat software accepts that.
