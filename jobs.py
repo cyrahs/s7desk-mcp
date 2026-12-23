@@ -62,6 +62,7 @@ if ($problems) {
 }
 Remove-Variable tokens, problems
 $OutputEncoding = New-Object Text.UTF8Encoding $false
+[Console]::InputEncoding = $OutputEncoding  # else a pipe to a program starts with a BOM
 $ProgressPreference = 'SilentlyContinue'
 $global:LASTEXITCODE = 0
 . $Script
