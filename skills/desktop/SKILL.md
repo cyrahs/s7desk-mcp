@@ -29,16 +29,16 @@ signed-in browser and accounts, their files. They may be sitting there.
 
 ## PowerShell
 
-- It runs with ordinary user rights. `timeout` is 30 s by default; keep it at
+- It runs with administrator rights, and so does every program started from
+  here: a mistake can change the system itself. `timeout` is 30 s by default; keep it at
   45 or less, because a portal in front may cut a call at 60 s.
 - Longer work: `Start-Process powershell -ArgumentList '-NoProfile','-File','C:\...\job.ps1' -WindowStyle Minimized`
   with the script writing to a log file, then read the log in later calls.
 
 ## Limits
 
-- Windows that run as administrator (some game launchers and tools) ignore
-  clicks and keys from here. Say so and let the owner do that step. Do not raise
-  your own rights to get around it.
+- Windows that run as administrator accept clicks and keys from here. That is
+  not permission to change system settings: the list below still applies.
 - At the lock screen nothing can be clicked. When the owner is logged out or the
   PC sleeps, the server is offline.
 

@@ -1,7 +1,7 @@
 """Keep Windows-MCP and mcp-wrap running in the logged-on desktop session.
 
-Started at logon by the scheduled task `s7desk-mcp` (install.ps1), with the
-user's ordinary rights. Both children get the variables in settings.env, write
+Started at logon by the scheduled task `s7desk-mcp` (install.ps1), with
+administrator rights. Both children get the variables in settings.env, write
 to logs\\<name>.log, and are started again when they exit (after 4 s, up to 60 s
 if they keep failing, e.g. while the screen is locked). off.ps1 stops this
 process first, then the children.

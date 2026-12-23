@@ -1,5 +1,5 @@
 # Installs Windows-MCP + mcp-wrap for the logged-on user and starts them at
-# every logon with that user's ordinary rights. Run in an administrator
+# every logon with administrator rights. Run in an administrator
 # PowerShell of that same user. Safe to run again: it keeps the token. Changes
 # no UAC, power or lock setting.
 #
@@ -72,12 +72,12 @@ Write-Host '5. Firewall: nothing from other machines to 8000 and 8001'
 Remove-NetFirewallRule -Name $Task -ErrorAction SilentlyContinue
 New-NetFirewallRule -Name $Task -DisplayName 's7desk MCP: block remote access' -Direction Inbound -Action Block -Protocol TCP -LocalPort $ports | Out-Null
 
-Write-Host '6. Start at logon, ordinary rights'
+Write-Host '6. Start at logon, administrator rights'
 $action = New-ScheduledTaskAction -Execute "$Root\venv\Scripts\pythonw.exe" -Argument "`"$Root\serve.py`"" -WorkingDirectory $Root
 $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -Priority 5
 Register-ScheduledTask -Force -TaskName $Task -Action $action -Settings $settings `
     -Trigger (New-ScheduledTaskTrigger -AtLogOn -User $user) `
-    -Principal (New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited) | Out-Null
+    -Principal (New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Highest) | Out-Null
 
 $desktop = [Environment]::GetFolderPath('Desktop')
 $shell = New-Object -ComObject WScript.Shell
