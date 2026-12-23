@@ -1,6 +1,8 @@
 """Local check of the endpoint, as the portal would call it.
 
   python check.py                        tools, annotations, skill, token and host checks, a screenshot
+  python check.py --health [--desktop]   quick yes or no for update.ps1: the endpoint and run_command work
+                                         (--desktop: the Windows-MCP tools are there too); exit code 0 or 1
   python check.py Click loc=[100,200]    one tool call; values are JSON where they parse as JSON
 
 Reads the address and token from settings.env. Never prints the token.
@@ -56,10 +58,22 @@ async def call(name: str, pairs: list[str]) -> None:
         print(f"{name}: {time.monotonic() - start:.1f} s")
 
 
-async def check() -> None:
-    def status(**headers: str) -> int:
-        return httpx.post(f"{BASE}/mcp", json={}, headers=headers, trust_env=False).status_code
+def status(**headers: str) -> int:
+    return httpx.post(f"{BASE}/mcp", json={}, headers=headers, trust_env=False).status_code
 
+
+async def health(desktop: bool) -> None:
+    assert status(Host=HOST) == 401, "a call without a token was not refused"
+    async with client() as c:
+        tools = {t.name for t in await c.list_tools()}
+        assert {"run_command", "get_job", "read_output", "list_jobs", "kill_job"} <= tools, "job tools missing"
+        assert not desktop or "Screenshot" in tools, "Windows-MCP tools missing"
+        done = (await c.call_tool("run_command", {"command": "'healthy'"})).structured_content
+        assert (done["status"], done["exit_code"], done["stdout"].strip()) == ("exited", 0, "healthy"), done
+    print("healthy,", len(tools), "tools")
+
+
+async def check() -> None:
     print("no token (want 401):", status(Host=HOST))
     print("wrong host (want 421):", status(Host="wrong.example", Authorization=f"Bearer {TOKEN}"))
     async with client() as c:
@@ -70,10 +84,13 @@ async def check() -> None:
         print("other:", ", ".join(sorted(set(hints) - set(read))))
         print("skills:", [str(r.uri) for r in await c.list_resources() if str(r.uri).startswith("skill://")])
     print("rights (want S-1-16-12288, administrator):")
-    await call("PowerShell", ["command=whoami; (whoami /groups | Select-String 'S-1-16-').ToString().Trim()"])
+    await call("run_command", ["command=whoami; (whoami /groups | Select-String 'S-1-16-').ToString().Trim()"])
     await call("Screenshot", [])
 
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    asyncio.run(call(sys.argv[1], sys.argv[2:]) if len(sys.argv) > 1 else check())
+    if "--health" in sys.argv:
+        asyncio.run(health("--desktop" in sys.argv))
+    else:
+        asyncio.run(call(sys.argv[1], sys.argv[2:]) if len(sys.argv) > 1 else check())

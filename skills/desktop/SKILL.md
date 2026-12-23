@@ -10,7 +10,7 @@ signed-in browser and accounts, their files. They may be sitting there.
 
 ## Pick the lightest way
 
-1. `PowerShell`, `FileSystem`, `Process` for anything a command can do.
+1. `run_command`, `FileSystem`, `Process` for anything a command can do.
 2. A web page: Claude in Chrome if this session has it, not screen clicks.
 3. `Snapshot` (element list with labels), then `Click` / `Type` by `label`.
 4. `Screenshot` and coordinates only when an app exposes no elements. Convert
@@ -27,13 +27,39 @@ signed-in browser and accounts, their files. They may be sitting there.
 - An input method (Pinyin, for example) can swallow typed letters. For
   non-English or long text use `Clipboard` then `ctrl+v`, and read it back.
 
-## PowerShell
+- `App` wants the name as the Start menu shows it, in the language of that
+  Windows: on Chinese Windows Notepad is `记事本`. If a name is not found, list
+  them with `Get-StartApps` in `run_command`.
 
-- It runs with administrator rights, and so does every program started from
-  here: a mistake can change the system itself. `timeout` is 30 s by default; keep it at
-  45 or less, because a portal in front may cut a call at 60 s.
-- Longer work: `Start-Process powershell -ArgumentList '-NoProfile','-File','C:\...\job.ps1' -WindowStyle Minimized`
-  with the script writing to a log file, then read the log in later calls.
+## Commands
+
+`run_command` runs PowerShell (Windows PowerShell 5.1) with administrator
+rights, and so does every program started from it: a mistake can change the
+system itself.
+
+- **Long commands go to the background by themselves.** After `wait_seconds`
+  (default 45, at most 55) a command that is still running comes back as
+  `status: running` with a `job_id` and keeps going. Then:
+  - `get_job` for status, exit code and the end of the output; its
+    `wait_seconds` (up to 55) waits for the end again.
+  - `read_output` for the full stdout or stderr (`offset`, negative = from the
+    end, `limit`, page with `next_offset`).
+  - `kill_job` ends the command and everything it started.
+  - `list_jobs` for recent jobs, running or finished.
+  Pass `wait_seconds: 0` to start something and come back to it later.
+- Use `run_command`, not the `PowerShell` tool, if both are there: that one
+  stops a command at its timeout and has no job ids.
+- Job states: `running`, `exited` (with `exit_code`), `killed`, `timed_out`,
+  `lost` (logoff or reboot). Finished jobs are kept 72 h.
+- `exit_code` is 0 when the last statement worked. Set your own with `exit N`.
+- No one can answer a prompt: use switches like `-Confirm:$false` or `-y`.
+- To leave a program running after the command, use `Start-Process`. Do not
+  add `-NoNewWindow`, or it holds the command's output.
+- `Get-Content` needs `-Encoding UTF8` for UTF-8 files without a BOM. Output
+  comes back as UTF-8; a program that prints in another code page looks garbled.
+- Commands and their output are kept on the PC. Do not put passwords or keys in them.
+- Do not stop this server or cloudflared from a command: that cuts you off. To
+  update the server use its `update.ps1`, which works from here.
 
 ## Limits
 

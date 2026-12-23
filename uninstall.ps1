@@ -4,6 +4,8 @@ Assert-Admin
 $ErrorActionPreference = 'Continue'
 Unregister-ScheduledTask -TaskName $Task -Confirm:$false -ErrorAction SilentlyContinue
 Stop-Server
+Get-CimInstance Win32_Process -Filter "Name like 'python%'" | Where-Object { $_.CommandLine -and $_.CommandLine.Contains("$Root\jobs.py") } |
+    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }  # jobs still running
 Remove-NetFirewallRule -Name $Task -ErrorAction SilentlyContinue
 $line = Get-Content "$Root\settings.env" -ErrorAction SilentlyContinue | Where-Object { $_ -like 'MCP_HOST=*' }
 if ($line) { netsh interface ipv4 delete address "$Loopback" $line.Substring(9) | Out-Null }

@@ -3,7 +3,7 @@ name: windows-test
 # Installs on a clean Windows runner, calls the endpoint, uninstalls.
 on:
   push:
-    branches: [main]
+    branches: [main, "claude/**"]
   pull_request:
   workflow_dispatch:
 
@@ -13,7 +13,7 @@ permissions:
 jobs:
   install:
     runs-on: windows-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     defaults:
       run:
         shell: powershell
@@ -28,9 +28,13 @@ jobs:
         run: |
           $out = & "$env:ROOT\venv\Scripts\python.exe" "$env:ROOT\check.py" | Out-String
           $out
-          foreach ($want in '401): 401', '421): 421', 'tools 21', 'skill://desktop/SKILL.md', 'S-1-16-12288', 'image image/webp') {
+          foreach ($want in '401): 401', '421): 421', 'tools 26', 'skill://desktop/SKILL.md', 'S-1-16-12288', 'image image/webp') {
             if (-not $out.Contains($want)) { throw "missing: $want" }
           }
+      - name: Job tools
+        run: |
+          & "$env:ROOT\venv\Scripts\python.exe" tests\test_jobs.py
+          if ($LASTEXITCODE) { throw 'job tests' }
       - name: Type in Notepad
         run: |
           $py = "$env:ROOT\venv\Scripts\python.exe"; $check = "$env:ROOT\check.py"
@@ -49,14 +53,76 @@ jobs:
           Get-NetIPAddress -IPAddress 10.99.99.1 -PolicyStore PersistentStore | Out-Null
       - name: Off, on, uninstall
         run: |
+          $py = "$env:ROOT\venv\Scripts\python.exe"
+          $job = & $py tests\test_jobs.py start
           & "$env:ROOT\off.ps1"
           if (Get-NetTCPConnection -State Listen -LocalPort 8000,8001 -ErrorAction SilentlyContinue) { throw 'still listening' }
           & "$env:ROOT\on.ps1"
           Start-Sleep 20
           & "$env:ROOT\venv\Scripts\python.exe" "$env:ROOT\check.py" DisplayInventory
           if ($LASTEXITCODE) { throw 'on.ps1' }
+          & $py tests\test_jobs.py finish $job
+          if ($LASTEXITCODE) { throw 'the job did not survive off and on' }
           .\uninstall.ps1
           if ((Test-Path $env:ROOT) -or (Get-NetIPAddress -IPAddress 10.99.99.1 -ErrorAction SilentlyContinue) -or (Get-ScheduledTask s7desk-mcp -ErrorAction SilentlyContinue)) { throw 'left behind' }
+      - name: Logs
+        if: failure()
+        run: Get-Content "$env:ROOT\logs\*.log" -Tail 60
+
+  # An installed older version is updated through its own MCP tools, then a
+  # broken version is rolled back, then changed packages, then -Rollback.
+  update:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: powershell
+    env:
+      ROOT: C:\Users\runneradmin\s7desk-mcp
+      OLD: ef049c5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: python -m pip install -q uv
+      - name: Install the old version
+        run: |
+          git worktree add C:\old $env:OLD
+          C:\old\install.ps1 -Address 10.99.99.1 -HostName desktop.example.com
+          Add-Content "$env:ROOT\settings.env" 'WINDOWS_MCP_LANGUAGE=en'
+          Get-FileHash "$env:ROOT\settings.env", "$env:ROOT\tokens" | ForEach-Object Hash | Set-Content C:\kept.txt
+      - name: Update through the old server's PowerShell tool
+        run: |
+          & "$env:ROOT\venv\Scripts\python.exe" "$env:ROOT\check.py" PowerShell "command=& '$pwd\update.ps1'"
+          .\tests\wait_update.ps1 'updated'
+          & "$env:ROOT\venv\Scripts\python.exe" "$env:ROOT\check.py" --health --desktop
+          if ($LASTEXITCODE) { throw 'not healthy' }
+      - name: A broken version is rolled back, a running job goes on
+        run: |
+          $py = "$env:ROOT\venv\Scripts\python.exe"
+          $job = & $py tests\test_jobs.py start
+          git worktree add C:\broken HEAD
+          Add-Content C:\broken\wrap.py 'raise SystemExit("broken on purpose")'
+          (Get-Content C:\broken\wrap.py -Raw).Replace('if __name__ == "__main__":', 'if False:') | Set-Content C:\broken\wrap.py
+          & $py "$env:ROOT\check.py" run_command "command=& C:\broken\update.ps1"
+          .\tests\wait_update.ps1 'rolled back, the old version is running again'
+          & $py "$env:ROOT\check.py" --health --desktop
+          if ($LASTEXITCODE) { throw 'not healthy' }
+          & $py tests\test_jobs.py finish $job
+          if ($LASTEXITCODE) { throw 'the job did not survive' }
+      - name: Changed packages, then -Rollback
+        run: |
+          $py = "$env:ROOT\venv\Scripts\python.exe"
+          git worktree add C:\packages HEAD
+          Add-Content C:\packages\requirements.txt '# changed'
+          & $py "$env:ROOT\check.py" run_command "command=& C:\packages\update.ps1"
+          .\tests\wait_update.ps1 'updated'
+          if (-not (Test-Path "$env:ROOT\previous\venv")) { throw 'packages were not rebuilt' }
+          & $py "$env:ROOT\check.py" run_command "command=& C:\packages\update.ps1 -Rollback"
+          .\tests\wait_update.ps1 'rolled back on request'
+          if (Select-String -Quiet '# changed' "$env:ROOT\requirements.txt") { throw 'old files not back' }
+          & $py "$env:ROOT\check.py" --health --desktop
+          if ($LASTEXITCODE) { throw 'not healthy' }
       - name: Logs
         if: failure()
         run: Get-Content "$env:ROOT\logs\*.log" -Tail 60

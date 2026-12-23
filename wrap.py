@@ -10,6 +10,9 @@ server (here Windows-MCP) and serves, on one endpoint:
   (io.modelcontextprotocol/skills: skills/list, skills/get, resources/read of
   skill://<name>/SKILL.md).
 
+It adds five tools of its own, in jobs.py: run_command, get_job, read_output,
+list_jobs and kill_job.
+
 So a portal server gets its tools and its skill together, and switching the
 server off in the portal switches off both. It keeps no state and holds no
 credentials: it does not forward the caller's headers to the upstream.
@@ -140,6 +143,8 @@ def build():
     from fastmcp.server.providers.proxy import ProxyClient, ProxyMetadataMiddleware, ProxyProvider
     from fastmcp.skills.provider import SkillsDirectoryProvider
 
+    from jobs import add_tools
+
     def upstream() -> ProxyClient:
         client = ProxyClient(
             UPSTREAM_URL,
@@ -153,6 +158,7 @@ def build():
 
     proxy = ProxyProvider(upstream, cache_ttl=CACHE_SECONDS)
     mcp = FastMCP(name=NAME)
+    add_tools(mcp)  # shell commands as jobs, served here and not by the upstream
     mcp.add_provider(proxy)
     mcp.add_provider(SkillsDirectoryProvider(SKILLS_DIR))
     # Forwards the upstream's server instructions (they reach the portal and,

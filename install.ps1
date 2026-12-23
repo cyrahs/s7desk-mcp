@@ -22,18 +22,7 @@ if ((Resolve-Path $PSScriptRoot).Path -ne (Resolve-Path $Root).Path) {
 }
 
 Write-Host '2. Python and packages (versions pinned)'
-# Own copies of Python and the cache: uv keeps them in AppData by default, and
-# what a Store-packaged app writes there is visible to that app only.
-$env:UV_PYTHON_INSTALL_DIR = "$Root\python"
-$env:UV_CACHE_DIR = "$Root\cache"
-$env:UV_LINK_MODE = 'copy'
-& uv python install --quiet --no-bin 3.14
-if ($LASTEXITCODE) { throw 'uv python install failed' }
-& uv venv --quiet --allow-existing --managed-python --python 3.14 "$Root\venv"
-if ($LASTEXITCODE) { throw 'uv venv failed' }
-& uv pip sync --quiet --python $Python "$Root\requirements.txt"
-if ($LASTEXITCODE) { throw 'uv pip sync failed' }
-Remove-Item -Recurse -Force "$Root\cache" -ErrorAction SilentlyContinue
+Install-Packages
 
 Write-Host '3. Token and settings'
 $tokens = "$Root\tokens"
